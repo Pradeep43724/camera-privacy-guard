@@ -2,9 +2,14 @@
 
 # Camera Privacy Guard - Installer Script
 
-BIN_DIR="$HOME/.local/bin"
-DESKTOP_DIR="$HOME/Desktop"
-APP_DIR="$HOME/.local/share/applications"
+: "${BIN_DIR:=$HOME/.local/bin}"
+: "${DESKTOP_DIR:=$HOME/Desktop}"
+: "${APP_DIR:=$HOME/.local/share/applications}"
+: "${BLOCK_FILE:=/etc/modprobe.d/camera-privacy-guard.conf}"
+
+write_block_rule() {
+    printf '%s\n%s\n' 'blacklist uvcvideo' 'install uvcvideo /bin/false' | pkexec tee "$BLOCK_FILE" >/dev/null
+}
 
 echo "🛡️ Installing Camera Privacy Guard..."
 
@@ -38,15 +43,19 @@ chmod +x "$DESKTOP_DIR/Camera_Privacy_Guard.desktop"
 cp "$DESKTOP_DIR/Camera_Privacy_Guard.desktop" "$APP_DIR/"
 
 # Detect initial state and update the desktop/menu file
-if lsmod | grep -q "^uvcvideo"; then
-    echo "Camera is currently ACTIVE."
-else
+if [ -f "$BLOCK_FILE" ] || ! lsmod | grep -q "^uvcvideo"; then
     echo "Camera is currently BLOCKED."
+    if [ ! -f "$BLOCK_FILE" ]; then
+        echo "Making blocked state persistent across restarts..."
+        write_block_rule
+    fi
     # Update to blocked state
     sed -i 's/^Name=.*/Name=Camera: BLOCKED/' "$DESKTOP_DIR/Camera_Privacy_Guard.desktop"
     sed -i "s|^Icon=.*|Icon=$BIN_DIR/camera-disabled.svg|" "$DESKTOP_DIR/Camera_Privacy_Guard.desktop"
     sed -i 's/^Name=.*/Name=Camera: BLOCKED/' "$APP_DIR/Camera_Privacy_Guard.desktop"
     sed -i "s|^Icon=.*|Icon=$BIN_DIR/camera-disabled.svg|" "$APP_DIR/Camera_Privacy_Guard.desktop"
+else
+    echo "Camera is currently ACTIVE."
 fi
 
 echo "🎉 Installation complete!"

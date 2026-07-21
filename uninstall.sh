@@ -2,9 +2,10 @@
 
 # Camera Privacy Guard - Uninstaller Script
 
-BIN_DIR="$HOME/.local/bin"
-DESKTOP_DIR="$HOME/Desktop"
-APP_DIR="$HOME/.local/share/applications"
+: "${BIN_DIR:=$HOME/.local/bin}"
+: "${DESKTOP_DIR:=$HOME/Desktop}"
+: "${APP_DIR:=$HOME/.local/share/applications}"
+: "${BLOCK_FILE:=/etc/modprobe.d/camera-privacy-guard.conf}"
 
 echo "🗑️ Uninstalling Camera Privacy Guard..."
 
@@ -18,9 +19,9 @@ rm -f "$DESKTOP_DIR/Camera_Privacy_Guard.desktop"
 rm -f "$APP_DIR/Camera_Privacy_Guard.desktop"
 
 # Re-enable the webcam driver if it was blocked, just in case
-if ! lsmod | grep -q "^uvcvideo"; then
+if [ -f "$BLOCK_FILE" ] || ! lsmod | grep -q "^uvcvideo"; then
     echo "Re-enabling camera driver uvcvideo..."
-    pkexec modprobe uvcvideo
+    pkexec rm -f "$BLOCK_FILE" && pkexec modprobe uvcvideo
 fi
 
 echo "✨ Uninstalled successfully!"
